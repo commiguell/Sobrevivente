@@ -121,6 +121,9 @@ add_action( 'plugins_loaded', function () {
 	load_plugin_textdomain( 'sitio-entreajuda', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 } );
 
+// Garante o agendamento mesmo que uma corrida no WP-Cron o tenha perdido.
+add_action( 'admin_init', 'sitio_agendar' );
+
 // Arquivo automático das publicações antigas.
 add_action( 'sitio_cron_diario', array( 'Sitio_DB', 'expirar_publicacoes' ) );
 
