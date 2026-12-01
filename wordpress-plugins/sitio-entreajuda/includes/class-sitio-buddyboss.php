@@ -29,7 +29,7 @@ class Sitio_BuddyBoss {
 
 	/** URL da aba «Sítio» do utilizador autenticado. */
 	public static function url() {
-		return trailingslashit( bp_loggedin_user_domain() . SITIO_SLUG );
+		return trailingslashit( bp_core_get_user_domain( get_current_user_id() ) . SITIO_SLUG );
 	}
 
 	public static function registar_nav() {
@@ -428,7 +428,7 @@ class Sitio_BuddyBoss {
 			}
 		}
 
-		$url = wp_nonce_url( bp_loggedin_user_domain() . bp_get_messages_slug() . '/compose/?r=' . bp_core_get_username( $autor ) );
+		$url = wp_nonce_url( trailingslashit( bp_core_get_user_domain( $eu ) ) . bp_get_messages_slug() . '/compose/?r=' . bp_core_get_username( $autor ) );
 
 		/**
 		 * Filtra a ligação de mensagem privada de um cartão do Sítio.
