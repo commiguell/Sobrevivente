@@ -304,6 +304,50 @@ class Sitio_Sync {
 	}
 
 	/**
+	 * Coordenadas estimadas (geo_estado = 3) para CPs sem moradas no INE
+	 * (apartados, grandes clientes): média dos CPs vizinhos com coordenadas,
+	 * dentro do mesmo prefixo de 4 dígitos e do mesmo concelho.
+	 *
+	 * @return int Nº de CPs estimados.
+	 */
+	public static function estimar_coordenadas() {
+		global $wpdb;
+		$t      = Sitio_DB::t_cps();
+		$linhas = $wpdb->get_results( "SELECT codigo_postal, cp_numerico, concelho, lat, lon FROM {$t} ORDER BY cp_numerico" );
+		$n      = count( $linhas );
+		$feitos = 0;
+
+		for ( $i = 0; $i < $n; $i++ ) {
+			$l = $linhas[ $i ];
+			if ( null !== $l->lat ) {
+				continue;
+			}
+			$cp4  = (int) floor( $l->cp_numerico / 1000 );
+			$viz  = array();
+			foreach ( array( -1, 1 ) as $dir ) {
+				for ( $k = $i + $dir; $k >= 0 && $k < $n; $k += $dir ) {
+					$o = $linhas[ $k ];
+					if ( (int) floor( $o->cp_numerico / 1000 ) !== $cp4 || $o->concelho !== $l->concelho ) {
+						break;
+					}
+					if ( null !== $o->lat ) {
+						$viz[] = $o;
+						break;
+					}
+				}
+			}
+			if ( ! $viz ) {
+				continue;
+			}
+			$lat = array_sum( array_map( function ( $v ) { return (float) $v->lat; }, $viz ) ) / count( $viz );
+			$lon = array_sum( array_map( function ( $v ) { return (float) $v->lon; }, $viz ) ) / count( $viz );
+			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET lat = %f, lon = %f, geo_estado = 3 WHERE codigo_postal = %s AND lat IS NULL", $lat, $lon, $l->codigo_postal ) );
+			++$feitos; // A linha em memória fica sem coordenadas: estimativas não alimentam outras.
+		}
+		return $feitos;
+	}
+
+	/**
 	 * 4. Freguesias em falta: concelho com freguesia única; localidade com o
 	 * nome de uma freguesia do concelho; CP anterior e seguinte concordam.
 	 */
@@ -369,13 +413,16 @@ class Sitio_Sync {
 			$wpdb->update( $t, array( 'freguesia' => $f ), array( 'codigo_postal' => $cp, 'freguesia' => '' ), array( '%s' ), array( '%s', '%s' ) );
 		}
 
+		$estimados = self::estimar_coordenadas();
+
 		Sitio_DB::atualizar_localidades_membros();
 		Sitio_DB::limpar_cache();
 
 		$e['etapa'] = 'concluido';
+		$e['estimados'] = $estimados;
 		$e['fim']   = time();
-		/* translators: %d: nº de freguesias preenchidas */
-		$e['msg'] = sprintf( __( 'Concluído. %d freguesias preenchidas por regras de vizinhança.', 'sitio-entreajuda' ), count( $novos ) );
+		/* translators: 1: freguesias preenchidas, 2: coordenadas estimadas */
+		$e['msg'] = sprintf( __( 'Concluído. %1$d freguesias preenchidas por regras de vizinhança; %2$d coordenadas estimadas a partir de códigos vizinhos.', 'sitio-entreajuda' ), count( $novos ), $estimados );
 		return $e;
 	}
 }
