@@ -270,7 +270,9 @@ function sitio_teste_fumo() {
 				imagejpeg( $g, $tmp );
 			}
 			$m = new ReflectionMethod( 'Sitio_Servico', 'limpar_imagem' );
-			$m->setAccessible( true );
+			if ( PHP_VERSION_ID < 80100 ) {
+				$m->setAccessible( true );
+			}
 			$m->invoke( null, $tmp, 'image/jpeg' );
 			$tam = getimagesize( $tmp );
 			$check( 'foto: reduzida a 1600 px', $tam && 1600 === (int) $tam[0], $tam ? $tam[0] . 'x' . $tam[1] : 'erro' );
@@ -290,8 +292,9 @@ function sitio_teste_fumo() {
 	}
 
 	/* ---------- Limpeza ---------- */
-	foreach ( $tabs as $t ) {
-		$wpdb->query( 'DROP TABLE IF EXISTS wp_sitiotst_' . $t ); // phpcs:ignore
+	// Remove também tabelas que outros plugins criem com o prefixo temporário.
+	foreach ( (array) $wpdb->get_col( "SHOW TABLES LIKE 'wp\\_sitiotst\\_%'" ) as $t ) {
+		$wpdb->query( 'DROP TABLE IF EXISTS `' . esc_sql( $t ) . '`' ); // phpcs:ignore
 	}
 	$wpdb->prefix = $prefixo_orig;
 	remove_filter( 'option_sitio_opcoes', $filtro );
